@@ -1,0 +1,11 @@
+Time for reading elements:	0.27 s
+Connections with all 2 clients established
+Client 0 holds 500000 elements of length 128-bit
+Client 1 holds 500000 elements of length 128-bit
+Receiving the client's elements
+Computing intersection for the clients
+Inserting the items into the hash table 
+sending all 50000 intersecting elements to the clients
+Required time:	0.4010 s
+Data sent:	0.1192 MB
+Data received:	15.2588 MB

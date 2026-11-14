@@ -1,0 +1,11 @@
+Time for reading elements:	0.12 s
+Hashing 250000 elements with arbitrary length into into 10 bytes
+Time for domain hashing:	13.84 ms
+Time for simple hashing:	71.00 ms
+Server: bins = 300000, elebitlen = 62 and maskbitlen = 80 and performs 300000 OTs
+Time for OT extension:		-539702377008362.81 ms
+Time for CRF evaluation:	0.00 ms
+Time for sending masks:		2.01 ms
+Required time:	0.6961 s
+Data sent:	7.1707 MB
+Data received:	18.3126 MB

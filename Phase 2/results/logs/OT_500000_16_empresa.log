@@ -1,0 +1,13 @@
+Time for reading elements:	0.24 s
+Hashing 500000 elements with arbitrary length into into 10 bytes
+Time for domain hashing:	29.86 ms
+Time for Cuckoo hashing:	96.72 ms
+Client: bins = 600000, elebitlen = 61 and maskbitlen = 80 and performs 600000 OTs
+Time for OT extension:		-540384211156866.06 ms
+Time for CRF evaluation:	0.00 ms
+Time for receiving masks:	261.38 ms
+Time for intersecting:		71.57 ms
+Computation finished. Found 49997 intersecting elements:
+Required time:	1.3261 s
+Data sent:	36.6251 MB
+Data received:	14.3232 MB
