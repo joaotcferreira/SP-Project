@@ -1,0 +1,7 @@
+Benchmarking protocol 3 on 1 runs
+Hashing 10000 elements from 13 bytes into 9 bytes
+Hashing 10000 elements with 104 bit-length into 72 bit representation 
+Server: bins = 12000, elebitlen = 59 and maskbitlen = 72 and performs 12000 OTs
+Required time:	0.1669 s
+Data sent:	0.2756 MB
+Data received:	0.7501 MB

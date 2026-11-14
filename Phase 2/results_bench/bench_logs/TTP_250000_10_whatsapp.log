@@ -1,0 +1,6 @@
+Benchmarking protocol 1 on 1 runs
+socket recv error: 104
+Socket error : Connection reset by peer
+Required time:	0.4915 s
+Data sent:	3.8147 MB
+Data received:	0.0000 MB

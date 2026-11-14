@@ -1,0 +1,9 @@
+Benchmarking protocol 1 on 1 runs
+Connections with all 0 clients established
+Receiving the client's elements
+Computing intersection for the clients
+Inserting the items into the hash table 
+sending all 0 intersecting elements to the clients
+Required time:	0.0029 s
+Data sent:	0.0000 MB
+Data received:	0.0000 MB
