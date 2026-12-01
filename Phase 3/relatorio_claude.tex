@@ -1,0 +1,1063 @@
+\documentclass[11pt,a4paper]{article}
+
+% ---------------------------------------------------------------
+% Pacotes
+% ---------------------------------------------------------------
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern}
+\usepackage{microtype}
+\usepackage[margin=2.5cm]{geometry}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{float}
+\usepackage{caption}
+\usepackage{xcolor}
+\usepackage{listings}
+\usepackage{amsmath}
+\usepackage[hidelinks]{hyperref}
+\usepackage{siunitx}
+\sisetup{output-decimal-marker={,}, group-digits=false}
+
+% Nomes em portugues (o pacote babel-portuges nao e necessario)
+\renewcommand{\contentsname}{Índice}
+\renewcommand{\figurename}{Figura}
+\renewcommand{\tablename}{Tabela}
+\renewcommand{\refname}{Referências}
+\renewcommand{\abstractname}{Resumo}
+
+\captionsetup{font=small,labelfont=bf}
+\setlength{\parskip}{0.5em}
+\setlength{\parindent}{0pt}
+\setlength{\emergencystretch}{2em}
+
+\lstset{
+  basicstyle=\ttfamily\small,
+  frame=single,
+  breaklines=true,
+  columns=fullflexible,
+  keepspaces=true,
+  backgroundcolor=\color{gray!8},
+  literate={á}{{\'a}}1 {é}{{\'e}}1 {í}{{\'i}}1 {ó}{{\'o}}1 {ú}{{\'u}}1
+           {ã}{{\~a}}1 {õ}{{\~o}}1 {ç}{{\c{c}}}1 {ê}{{\^e}}1 {â}{{\^a}}1
+}
+
+% --- estilo dos scripts no anexo (colocar no preambulo, depois do \lstset) ---
+\definecolor{fundo}{gray}{0.96}
+\definecolor{comentario}{RGB}{0,128,0}
+\definecolor{chave}{RGB}{0,0,160}
+\definecolor{texto}{RGB}{163,21,21}
+\lstdefinestyle{codigo}{
+  basicstyle=\ttfamily\scriptsize,
+  backgroundcolor=\color{fundo},
+  frame=leftline, framerule=0pt,
+  numbers=left, numberstyle=\tiny\color{gray}, numbersep=6pt, xleftmargin=1.5em,
+  keywordstyle=\color{chave}, commentstyle=\color{comentario}, stringstyle=\color{texto},
+  breaklines=true, breakatwhitespace=false, columns=fullflexible, keepspaces=true,
+  showstringspaces=false, tabsize=4,
+  literate={á}{{\'a}}1 {é}{{\'e}}1 {í}{{\'i}}1 {ó}{{\'o}}1 {ú}{{\'u}}1
+           {ã}{{\~a}}1 {õ}{{\~o}}1 {ç}{{\c{c}}}1 {ê}{{\^e}}1 {â}{{\^a}}1
+}
+\lstdefinestyle{comandos}{
+  basicstyle=\ttfamily\small, backgroundcolor=\color{fundo}, frame=none,
+  columns=fullflexible, keepspaces=true, showstringspaces=false,
+  literate={á}{{\'a}}1 {é}{{\'e}}1 {í}{{\'i}}1 {ó}{{\'o}}1 {ú}{{\'u}}1
+           {ã}{{\~a}}1 {õ}{{\~o}}1 {ç}{{\c{c}}}1 {ê}{{\^e}}1 {â}{{\^a}}1
+}
+
+% ---------------------------------------------------------------
+\begin{document}
+
+% Data em portugues (funciona com ou sem o babel portugues)
+\renewcommand{\today}{\number\day\ de \ifcase\month\or janeiro\or fevereiro\or março\or abril\or maio\or junho\or julho\or agosto\or setembro\or outubro\or novembro\or dezembro\fi\ de \number\year}
+
+
+
+\begin{titlepage}
+    \centering
+
+    % --- TOPO (logo) ---
+    \includegraphics[width=1\linewidth]{files/logo_preto_uc_dei.png}
+
+    % espaço flexível até ao centro
+    \vfill
+
+    % --- CENTRO (título) ---
+    \rule{\linewidth}{0.5pt}\\[0.5em]
+    {\LARGE\bfseries Projeto 2}\\[0.5em]
+    {\Large\itshape Secure Multiparty Computation: Private Set Intersection}\\[0.3em]
+    {\large Descoberta privada de contactos no WhatsApp}\\[0.3em]
+    \rule{\linewidth}{0.5pt}
+
+    % espaço flexível até ao fundo
+    \vfill
+
+    {Segurança e Privacidade}\\[1em]
+
+    Trabalho realizado por:\\
+    Francisco Vasconcelos - 2023220012 \\
+    Hélder Ramos - 2023218372 \\
+    João Ferreira - 2023217920 \\[1em]
+
+
+    1.º Ano - 1.º Semestre\\
+    Mestrado em Engenharia Informática\\[1em]
+
+    Coimbra, \today
+
+\end{titlepage}
+
+\tableofcontents
+\newpage
+
+% ===============================================================
+\section{Introdução}
+% ===============================================================
+
+A \emph{Secure Multiparty Computation} (SMC) permite que várias partes calculem uma função sobre os seus dados sem revelar esses dados umas às outras. Um caso particular é a \emph{Private Set Intersection} (PSI), em que duas partes, cada uma com um conjunto de elementos, obtêm apenas a interseção dos conjuntos, sem aprenderem nada sobre os restantes elementos da outra parte.
+
+Neste trabalho definimos um problema real que pode ser resolvido com PSI, construímos um dataset adequado em sete tamanhos (de 5\,000 a 500\,000 elementos) e avaliámos os quatro protocolos disponibilizados pela ferramenta \texttt{PSI}~\cite{psi-repo}: \emph{Naive hashing}, \emph{Server-aided} (TTP), \emph{Diffie-Hellman} (DH) e baseado em \emph{Oblivious Transfer} (OT). Para cada protocolo medimos o tempo de execução e a quantidade de dados trocados, e discutimos os fatores que explicam as diferenças observadas. Como somos um grupo de três elementos, comparámos ainda os resultados com o \emph{benchmark} da própria ferramenta (\texttt{psi.exe}).
+
+Ao longo do trabalho validámos também a correção das interseções devolvidas, o que nos levou a identificar e explicar um defeito na implementação da ferramenta que afeta três dos quatro protocolos em conjuntos grandes (Secção~\ref{sec:observacoes}).
+
+% ===============================================================
+\section{Definição do problema}
+% ===============================================================
+
+Uma empresa de grande dimensão pretende passar a comunicar com os seus funcionários através do WhatsApp. Para isso, precisa de saber quais deles já têm conta na aplicação e quais não têm, para que estes últimos sejam notificados para a instalar.
+
+Surge então um problema de privacidade. Uma opção seria a empresa enviar ao WhatsApp a lista de números de telemóvel dos funcionários. Contudo, isso implicaria partilhar dados pessoais com terceiros sem consentimento (o que é problemático à luz do RGPD) e revelaria ao WhatsApp quem trabalha na empresa, incluindo pessoas que nem são utilizadoras. A alternativa seria o WhatsApp enviar à empresa a lista dos seus utilizadores, o que exporia os números de milhões de pessoas sem qualquer relação com a empresa. Nenhuma das opções é aceitável.
+
+Também não basta trocar \emph{hashes} dos números. Os números móveis portugueses têm 9 dígitos e começam por 91, 92, 93 ou 96, o que dá apenas cerca de $4\times10^7$ possibilidades. Qualquer parte consegue calcular o \emph{hash} de todas elas em poucos segundos e assim reverter os valores recebidos.
+
+A solução proposta é usar \emph{Private Set Intersection}. Com PSI, a empresa fica a saber apenas quais dos seus funcionários têm WhatsApp (a interseção) e obtém localmente os restantes por diferença. Nenhuma das partes aprende os outros elementos do conjunto da outra.
+
+Idealmente, só a empresa deve conhecer a interseção, ou seja, o resultado. O WhatsApp não precisa de saber quais dos seus utilizadores são funcionários da empresa, essa informação pode até ser sensível. Na ferramenta, a parte com o papel de cliente (\texttt{-r 1}) é a que recebe a interseção, pelo que a empresa assume esse papel e o WhatsApp o de servidor (\texttt{-r 0}).
+
+% ===============================================================
+\section{Dataset}
+% ===============================================================
+
+\subsection{Obtenção}
+
+Não existem dados reais disponíveis para este problema, uma vez que listas de números de telemóvel são precisamente o tipo de dados pessoais que o trabalho pretende proteger. O dataset foi por isso gerado sinteticamente por um script em Python (\texttt{gerar\_datasets.py}, em anexo), desenvolvido com o apoio de um assistente de IA (Claude). A geração usa uma \emph{seed} fixa, o que garante a reprodutibilidade.
+
+O dataset é constituído por duas listas independentes de números de telemóvel portugueses gerados aleatoriamente com os prefixos móveis reais (91, 92, 93 e 96). A primeira representa os funcionários da \textbf{Empresa} e a segunda, os utilizadores do \textbf{WhatsApp}.
+
+Os conjuntos foram gerados já devidamente formatados e uniformizados: cada
+número de telemóvel tem 9 dígitos mais o indicativo (+351), sem espaços, e está num ficheiro de texto com um número por linha, pelo que não foi necessária qualquer limpeza posterior.
+
+\subsection{Versões do dataset}
+
+O enunciado pede cinco versões, a mais pequena com pelo menos 5\,000 registos. Criámos essas cinco (5\,000 a 100\,000 elementos) e duas adicionais, com 250\,000 e 500\,000, para estudar melhor a escalabilidade dos protocolos. Cada versão contém a anterior, mais os novos números gerados, e as duas partes têm sempre o mesmo número de elementos, como exige a ferramenta (Tabela~\ref{tab:dataset}). A interseção corresponde a 10\% de cada conjunto ($|A \cap B| = 0{,}1\,N$). Este valor foi imposto pelo enunciado como parâmetro experimental e não pretende refletir a taxa real de adesão ao WhatsApp.
+
+\begin{table}[H]
+\centering
+\caption{Dimensão dos conjuntos e da interseção.}
+\label{tab:dataset}
+\begin{tabular}{crrr}
+\toprule
+Versão & Empresa & WhatsApp & Interseção \\
+\midrule
+1 & 5\,000 & 5\,000 & 500 \\
+2 & 10\,000 & 10\,000 & 1\,000 \\
+3 & 20\,000 & 20\,000 & 2\,000 \\
+4 & 50\,000 & 50\,000 & 5\,000 \\
+5 & 100\,000 & 100\,000 & 10\,000 \\
+6 & 250\,000 & 250\,000 & 25\,000 \\
+7 & 500\,000 & 500\,000 & 50\,000 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Adequação dos dados ao PSI}
+
+Os números de telemóvel são adequados ao PSI por três razões. Primeiro, identificam univocamente cada pessoa e são o próprio identificador das contas do WhatsApp, pelo que a interseção responde diretamente à pergunta do problema. Segundo, estando todos no mesmo formato, permitem comparações exatas, que é o que os protocolos PSI calculam. Terceiro, são dados pessoais com pouca entropia (cerca de $4\times10^7$ valores possíveis), o que torna inseguras alternativas simples como a troca de \emph{hashes} e justifica o uso de um protocolo criptográfico.
+
+% ===============================================================
+\section{Metodologia}
+% ===============================================================
+
+\subsection{Ferramenta e ambiente}
+
+Usámos a ferramenta \texttt{PSI}~\cite{psi-repo} (\emph{fork} baseado na implementação de~\cite{pinkas2014,pinkas2016}), \emph{branch} \texttt{benchmark}, compilada num contentor Docker com Ubuntu 18.04. O contentor foi executado através do Docker Desktop num portátil com um processador Intel Core Ultra 7 258V, 32~GB de RAM e Windows 11. Ambas as partes correram na mesma máquina, ligadas pela interface de \emph{loopback}.
+
+Escolhemos o \emph{branch} \texttt{benchmark} porque, ao contrário do \texttt{master}, não escreve no ecrã os \emph{hashes} de todos os elementos, o que inflacionaria os tempos medidos, sobretudo no protocolo Naive.
+
+Todas as execuções foram feitas na mesma máquina, dentro de um contentor Docker, com as duas partes ligadas pela interface de \emph{loopback}. Assim, os resultados não incluem latência nem limitações de largura de banda reais, o que subestima o custo da comunicação, sobretudo nos protocolos que trocam mais dados (DH e OT). O DH, dominado pela computação, seria pouco afetado numa rede real; já o OT, sendo rápido e trocando tantos dados como o DH, passaria a ter um tempo dominado pela transferência (por exemplo, cerca de 4~s para os 51~MB de 500\,000 elementos numa ligação de 100~Mbit/s).
+
+\subsection{Execução dos protocolos}
+
+O programa \texttt{demo.exe} lê os conjuntos a partir de ficheiros e o protocolo é escolhido com a opção \texttt{-p}:
+
+\begin{itemize}
+  \item \texttt{-p 0}: Naive hashing;
+  \item \texttt{-p 1}: Server-aided (TTP)~\cite{kamara2014};
+  \item \texttt{-p 2}: Diffie-Hellman~\cite{meadows1986};
+  \item \texttt{-p 3}: baseado em OT~\cite{pinkas2016}.
+\end{itemize}
+
+Nos protocolos com duas partes, o WhatsApp corre como servidor (\texttt{-r 0}) e a Empresa como cliente (\texttt{-r 1}). No TTP há três processos: o servidor auxiliar (\texttt{-r 0}) e as duas partes como clientes.
+
+Cada combinação de protocolo e tamanho foi executada \textbf{30 vezes} pelo script \texttt{run\_psi.sh}, que lança as partes de cada protocolo, regista os valores reportados pela ferramenta e grava a captura de tráfego. As médias e os gráficos foram calculados com o script \texttt{graficos.py}. O \textbf{tempo} considerado é o reportado pela Empresa (a parte que obtém o resultado). Os \textbf{dados trocados} são a soma dos dados enviados por todas as partes; com duas partes, isto equivale aos dados enviados mais recebidos pela Empresa, e no TTP inclui as duas ligações ao servidor auxiliar.
+
+\subsection{Alteração à ferramenta}
+
+A ferramenta apresenta o tempo e os dados com apenas uma casa decimal, o que fazia o Naive e o TTP surgirem com \texttt{0.0 s} e \texttt{0.0 MB} nos conjuntos pequenos. Alterámos por isso, em \texttt{src/mains/psi\_demo.cpp} e \texttt{src/mains/bench\_psi.cpp}, a precisão de saída de \texttt{setprecision(1)} e \texttt{setprecision(2)} para \texttt{setprecision(4)}. Trata-se apenas de uma alteração de formatação, sem qualquer alteração nos protocolos.
+
+\subsection{Captura de tráfego}
+
+Para cada execução foi também gravado um ficheiro \texttt{.pcap} com o \texttt{tcpdump} na interface \texttt{lo}, filtrando a porta 7766, de forma a comparar os dados reportados pela ferramenta com o tráfego efetivamente observado na rede (Secção~\ref{sec:pcap}).
+
+% ===============================================================
+\section{Resultados}
+% ===============================================================
+
+A Tabela~\ref{tab:tempo} e a Tabela~\ref{tab:dados} resumem as médias das 30 execuções para os sete tamanhos.
+
+
+\begin{table}[H]
+\centering
+\caption{Tempo médio de execução (s) e respetivo desvio-padrão (DP) para cada protocolo.}
+\label{tab:tempo}
+\small
+\setlength{\tabcolsep}{4pt}
+\begin{tabular}{r
+  S[table-format=3.4] S[table-format=1.4]
+  S[table-format=3.4] S[table-format=1.4]
+  S[table-format=3.3] S[table-format=1.3]
+  S[table-format=1.3] S[table-format=1.3]}
+\toprule
+& \multicolumn{2}{c}{\textbf{Naive}} & \multicolumn{2}{c}{\textbf{TTP}}
+& \multicolumn{2}{c}{\textbf{DH}} & \multicolumn{2}{c}{\textbf{OT}} \\
+\cmidrule(lr){2-3}\cmidrule(lr){4-5}\cmidrule(lr){6-7}\cmidrule(lr){8-9}
+{$N$} & {Média} & {DP} & {Média} & {DP} & {Média} & {DP} & {Média} & {DP} \\
+\midrule
+5000   & 0.0082 & 0.0025 & 0.0081 & 0.0017 & 1.839   & 0.042 & 0.165 & 0.006 \\
+10000  & 0.0100 & 0.0026 & 0.0114 & 0.0026 & 3.619   & 0.050 & 0.192 & 0.026 \\
+20000  & 0.0158 & 0.0030 & 0.0164 & 0.0024 & 7.194   & 0.115 & 0.197 & 0.008 \\
+50000  & 0.0348 & 0.0062 & 0.0370 & 0.0047 & 17.853  & 0.044 & 0.268 & 0.009 \\
+100000 & 0.0672 & 0.0104 & 0.0705 & 0.0088 & 35.706  & 0.098 & 0.386 & 0.013 \\
+250000 & 0.1735 & 0.0233 & 0.1884 & 0.0167 & 97.611  & 2.223 & 0.756 & 0.035 \\
+500000 & 0.3673 & 0.0421 & 0.4037 & 0.0307 & 196.251 & 1.491 & 1.358 & 0.030 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{table}[H]
+\centering
+\caption{Dados totais trocados (MB).}
+\label{tab:dados}
+\begin{tabular}{rrrrr}
+\toprule
+$N$ & Naive & TTP & DH & OT \\
+\midrule
+5\,000   & 0,086 & 0,154 & 0,505  & 0,522 \\
+10\,000  & 0,172 & 0,308 & 1,011  & 1,026 \\
+20\,000  & 0,343 & 0,615 & 2,022  & 2,002 \\
+50\,000  & 0,858 & 1,538 & 5,055  & 4,993 \\
+100\,000 & 1,907 & 3,076 & 10,109 & 10,223 \\
+250\,000 & 4,768 & 7,689 & 25,272 & 25,483 \\
+500\,000 & 9,537 & 15,378 & 50,545 & 50,948 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Na Figura~\ref{fig:tempo-linear} está representado o gráfico com quatro linhas representando cada um dos protocolos, onde o x é o tamanho do dataset e o y é o tempo médio para a obtenção do resultado. Como o DH é duas ordens de grandeza mais lento do que os restantes, as outras três linhas dos restantes protocolos ficam sobrepostas junto ao zero, sendo impossível distinguir. Apresentamos por isso também uma versão em dois gráficos separados para melhor visualização dos resultados (Figura~\ref{fig:tempo-paineis}) e uma versão com o eixo do tempo em escala logarítmica (Figura~\ref{fig:tempo-log}). O gráfico dos dados trocados está na Figura~\ref{fig:dados}.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.9\textwidth]{files/tempo_linear_7.png}
+\caption{Tempo médio de execução por protocolo (escala normal).}
+\label{fig:tempo-linear}
+\end{figure}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.85\textwidth]{files/tempo_paineis_7.png}
+\caption{Tempo médio de execução: DH (em cima) e Naive, TTP e OT (em baixo), cada um na sua escala.}
+\label{fig:tempo-paineis}
+\end{figure}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.9\textwidth]{files/tempo_log_7.png}
+\caption{Tempo médio de execução, com o eixo do tempo em escala logarítmica.}
+\label{fig:tempo-log}
+\end{figure}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.9\textwidth]{files/dados_7.png}
+\caption{Dados totais trocados por protocolo.}
+\label{fig:dados}
+\end{figure}
+
+% ===============================================================
+\section{Discussão}
+% ===============================================================
+
+\subsection{Tempo de execução}
+
+\subsubsection{DH} 
+É de longe o protocolo mais lento: 1,8~s com 5\,000 elementos, 35,7~s com 100\,000 e 196~s (mais de 3 minutos) com 500\,000. O crescimento é aproximadamente linear (100 vezes mais elementos aumenta aproximadamente 107 vezes o tempo), com um custo de 0,36 a 0,39~ms por elemento. Isto deve-se ao facto de cada elemento exigir operações de chave pública (exponenciações em curvas elípticas) por ambas as partes, operações muito mais caras do que as simétricas.
+
+\subsubsection{OT} 
+Apresenta um custo fixo inicial de cerca de 0,15~s, visível na Figura~\ref{fig:tempo-paineis}, entre 5\,000 e 20\,000 elementos o tempo quase não varia. Este custo corresponde aos \emph{base OTs}, que usam criptografia de chave pública, mas apenas um número fixo de vezes. A partir daí, a \emph{OT extension} permite processar os elementos com operações simétricas baratas (\emph{hashing} e XOR), e o tempo cresce lentamente. Com 500\,000 elementos demora apenas 1,36~s. Trocando praticamente a mesma quantidade de dados, o OT é \textbf{11 vezes mais rápido} do que o DH com 5\,000 elementos, \textbf{92 vezes} com 100\,000 e \textbf{145 vezes} com 500\,000 e a vantagem aumenta com $N$, porque o custo fixo dos \emph{base OTs} pesa cada vez menos.
+
+\subsubsection{Naive e TTP} 
+São os mais rápidos (menos de 0,1~s com 100\,000 elementos e cerca de 0,4~s com 500\,000) e praticamente iguais entre si, porque ambos se limitam a calcular uma função de \emph{hash} (ou máscara) por elemento e a comparar os resultados. A sua rapidez tem, no entanto, um custo de segurança (Secção~\ref{sec:seguranca}).
+
+\subsubsection{Variabilidade} 
+O desvio-padrão é pequeno em todos os casos (por exemplo, 0,10~s em 35,7~s no DH com 100\,000 elementos, menos de 0,3\%), o que dá confiança nas médias. Nos protocolos rápidos a variação relativa é maior, porque tempos da ordem dos milissegundos são mais sensíveis a fatores do sistema operativo (escalonamento, \emph{cache}).
+
+\subsection{Dados trocados}
+
+Os dados crescem linearmente com $N$ em todos os protocolos (por exemplo, o Naive troca 9,5~MB com 500\,000 elementos, exatamente 5 vezes os 1,9~MB de 100\,000), e o valor por elemento é coerente com o que cada protocolo envia:
+
+\begin{itemize}
+  \item \textbf{Naive} ($\approx$20~B por elemento): cada parte envia um \emph{hash} de cerca de 10 bytes por elemento. O comprimento é ajustado ao tamanho dos conjuntos ($40 + \log_2 N_1 + \log_2 N_2$ bits), daí $2 \times 100\,000 \times 10$~B $\approx$ 1,9~MB.
+  \item \textbf{TTP} ($\approx$32~B por elemento): cada parte envia ao servidor auxiliar uma máscara de 128 bits (16 bytes) por elemento.
+  \item \textbf{DH} ($\approx$106~B por elemento) e \textbf{OT} ($\approx$107~B por elemento): ambos trocam mais informação por elemento (pontos de curva elíptica no DH, mensagens de OT e máscaras no OT).
+\end{itemize}
+
+É interessante notar que o DH e o OT trocam quase exatamente os mesmos dados, a diferença enorme de tempo entre eles deve-se, portanto, ao tipo de operações criptográficas e não à comunicação.
+
+\subsection{Segurança e escolha do protocolo}
+\label{sec:seguranca}
+
+\begin{itemize}
+  \item \textbf{Naive:} é o mais rápido e leve, mas é \textbf{inseguro neste problema}. A Empresa recebe os \emph{hashes} de todos os números do WhatsApp e, como o espaço de números de telemóvel é pequeno ($\approx 4\times10^7$), consegue revertê-los por força bruta. Além disso, as duas partes ficam a conhecer a interseção.
+  \item \textbf{TTP:} é rápido e leve, mas exige uma terceira entidade em que ambas as partes confiem e que não conspire com nenhuma delas, uma vez que se o servidor conspirar com uma das partes, consegue testar todos os $\approx 4\times10^7$ números possíveis. No nosso cenário seria difícil identificar uma entidade aceitável para a Empresa e para o WhatsApp. Na ferramenta, ambas as partes recebem o resultado.
+  \item \textbf{DH:} seguro sem terceiros, mas lento, com conjuntos da ordem dos milhões de utilizadores tornar-se-ia impraticável.
+  \item \textbf{OT:} seguro sem terceiros e com tempos próximos dos protocolos inseguros.
+\end{itemize}
+
+Para o problema proposto, o protocolo recomendado é o \textbf{baseado em OT}: oferece as garantias de privacidade do DH com um custo computacional uma a duas ordens de grandeza inferior.
+
+Note-se que as garantias do DH e do OT são válidas no modelo
+\emph{semi-honesto}, em que as partes seguem o protocolo mas tentam inferir
+informação adicional a partir do que recebem. Em ambos, a dimensão dos
+conjuntos de cada parte é revelada à outra, pelo que a Empresa fica a saber
+quantos utilizadores tem o WhatsApp, e vice-versa.
+
+
+% ===============================================================
+\section{Comparação com o benchmark da ferramenta}
+% ===============================================================
+
+O programa \texttt{psi.exe} é o \emph{benchmark} incluído na ferramenta. Em vez de ler ficheiros, gera os elementos aleatoriamente em memória. Corremo-lo com os mesmos tamanhos, 30 repetições e elementos de 13 bytes (\texttt{-b 13}, o comprimento de um número \texttt{+351912345678}), com o script \texttt{run\_bench.sh}; a comparação foi feita com o script \texttt{graficos.py}. As Figuras~\ref{fig:comp-tempo} e~\ref{fig:comp-dados} comparam os resultados com os do \texttt{demo.exe}.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{files/comparacao_tempo.png}
+\caption{Tempo médio: \texttt{demo.exe} (dataset próprio) vs. \texttt{psi.exe} (dados aleatórios).}
+\label{fig:comp-tempo}
+\end{figure}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{files/comparacao_dados.png}
+\caption{Dados trocados: \texttt{demo.exe} vs. \texttt{psi.exe}.}
+\label{fig:comp-dados}
+\end{figure}
+
+\begin{table}[H]
+\centering
+\caption{Tempo médio de execução (s) com \texttt{demo.exe} e \texttt{psi.exe}.}
+\label{tab:comparacao}
+\small
+\setlength{\tabcolsep}{4pt}
+\begin{tabular}{r
+  S[table-format=1.4] S[table-format=1.4]
+  S[table-format=3.2] S[table-format=3.2]
+  S[table-format=1.3] S[table-format=1.3]}
+\toprule
+& \multicolumn{2}{c}{\textbf{Naive}} & \multicolumn{2}{c}{\textbf{DH}} & \multicolumn{2}{c}{\textbf{OT}} \\
+\cmidrule(lr){2-3}\cmidrule(lr){4-5}\cmidrule(lr){6-7}
+{$N$} & {\texttt{demo.exe}} & {\texttt{psi.exe}} & {\texttt{demo.exe}} & {\texttt{psi.exe}} & {\texttt{demo.exe}} & {\texttt{psi.exe}} \\
+\midrule
+5000   & 0.0082 & 0.0016 & 1.84   & 1.89   & 0.165 & 0.163 \\
+50000  & 0.0348 & 0.0110 & 17.85  & 19.64  & 0.268 & 0.237 \\
+100000 & 0.0672 & 0.0226 & 35.71  & 39.32  & 0.386 & 0.332 \\
+500000 & 0.3673 & 0.1143 & 196.25 & 209.75 & 1.358 & 1.193 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Dados trocados} 
+São exatamente iguais nos dois programas, para todos os tamanhos, no Naive, no DH e no OT. Isto confirma que a quantidade de dados depende apenas de $N$, e não do conteúdo dos conjuntos nem do tamanho da interseção.
+
+\subsection{Tempo} 
+O Naive é cerca de 3 vezes mais rápido no \texttt{psi.exe}, e o OT 10 a 20\% mais rápido. A principal razão é que o tempo medido pelo \texttt{demo.exe} inclui a leitura e o processamento do ficheiro de entrada, e o \texttt{demo.exe} suporta elementos de comprimento variável, ao passo que o \texttt{psi.exe} gera elementos de comprimento fixo diretamente em memória. No Naive, que é extremamente rápido, esta componente chega a dominar o tempo total. O DH é a exceção, sendo 2 a 9\% mais lento no \texttt{psi.exe}. Uma hipótese plausível, que não verificámos diretamente, é que as duas partes do \texttt{psi.exe} geram os elementos com a mesma \emph{seed}, obtendo conjuntos iguais (interseção de 100\% em vez de 10\%), o que aumenta o trabalho na fase final do protocolo. Como o tempo do DH é dominado pelas operações em curvas elípticas, a diferença é pequena.
+
+\subsection{TTP} 
+O protocolo TTP não funciona no \texttt{psi.exe}: o cliente termina com \emph{segmentation fault} e o servidor auxiliar não recebe dados. Analisando \texttt{src/mains/bench\_psi.cpp}, verificámos que a chamada a \texttt{ttppsi} passa os argumentos desalinhados: \texttt{nclients} ocupa a posição de \texttt{ntasks}, e \texttt{cardinality} (falso, ou seja, 0) a de \texttt{nclients}. O servidor auxiliar julga ter 0 clientes e termina, e cada cliente tenta usar uma segunda ligação que não existe. As execuções do TTP foram por isso excluídas desta comparação.
+
+% ===============================================================
+\section{Observações}
+\label{sec:observacoes}
+% ===============================================================
+
+\subsection{Interseções}
+Para cada tamanho e protocolo comparámos a interseção devolvida pela ferramenta com a interseção real, calculada de forma independente com os comandos \texttt{sort} e \texttt{comm} do Linux (script \texttt{verifica\_dataset.sh}). Os resultados estão na Tabela~\ref{tab:validacao}.
+
+\begin{table}[H]
+\centering
+\caption{Diferença entre a interseção reportada e a real (0 = correta).}
+\label{tab:validacao}
+\begin{tabular}{rcccc}
+\toprule
+$N$ & Naive & TTP & DH & OT \\
+\midrule
+5\,000 -- 20\,000 & 0 & 0 & 0 & 0 \\
+50\,000  & +1 & 0 & +2  & 0 \\
+100\,000 & +1 & 0 & +2  & 0 \\
+250\,000 & +13 & 0 & +18 & $-1$ \\
+500\,000 & +53 & 0 & +68 & $-3$ \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Até 20\,000 elementos todos os protocolos estão corretos. A partir de 50\,000, o Naive e o DH devolvem elementos a mais e o OT, nos tamanhos maiores, devolve elementos a menos. O TTP está sempre correto. Como a interseção real é exatamente 10\% em todos os tamanhos, o erro vem da ferramenta e não do dataset.
+
+\subsubsection{Causa}
+
+Para encontrar os elementos comuns, a ferramenta guarda os \emph{hashes} da Empresa numa tabela e procura lá os do WhatsApp (função \texttt{find\_intersection}, em \texttt{src/util/helpers.h}):
+
+\begin{lstlisting}[language=C]
+memcpy(&tmpkey, hashes + i*hashbytelen, mapbytelen);
+g_hash_table_insert(map, (void*) &tmpkey, &(invperm[i]));
+\end{lstlisting}
+
+O problema é que todos os elementos são guardados na tabela com a mesma variável (\texttt{tmpkey}) como chave. Por isso, a tabela não consegue comparar os \emph{hashes} completos e acaba por comparar apenas um resumo de 32 bits de cada um. Dois \emph{hashes} diferentes com o mesmo resumo são tratados como iguais, ou seja, há uma \textbf{colisão}. Confirmámos este comportamento com os \emph{hashes} escritos pela ferramenta (script \texttt{colisoes.py}).
+
+Com poucos elementos, as colisões são muito raras. Mas o número esperado cresce com o quadrado do tamanho dos conjuntos (aproximadamente $N^2/2^{32}$): cerca de 0,6 com 50\,000 elementos e 58 com 500\,000. É por isso que os erros só aparecem nos conjuntos maiores e aumentam rapidamente, como mostra a Figura~\ref{fig:colisoes}.
+
+As colisões têm efeitos diferentes conforme o protocolo:
+\begin{itemize}
+  \item no \textbf{DH}, aparecem números que não estão na interseção (falsos positivos);
+  \item no \textbf{Naive}, um número que já estava na interseção é devolvido duas vezes;
+  \item no \textbf{OT}, que usa uma função semelhante mas confirma o resto do \emph{hash}, não há falsos positivos, mas alguns números verdadeiros perdem-se (falsos negativos).
+\end{itemize}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.8\textwidth]{files/colisoes.png}
+\caption{Correspondências erradas observadas no Naive e no DH, comparadas com a estimativa $N^2/2^{32}$.}
+\label{fig:colisoes}
+\end{figure}
+
+\subsubsection{Impacto}
+
+Este erro não afeta o tempo nem os dados trocados, que são as métricas avaliadas, porque os protocolos enviam sempre os \emph{hashes} de todos os elementos. Afeta apenas a lista final, em poucos elementos. Optámos por não alterar o código e avaliar a ferramenta tal como foi entregue. Num cenário real, com milhões de utilizadores, o erro seria muito maior, pelo que a ferramenta teria de ser corrigida antes de ser usada.
+
+\subsection{Captura de tráfego}
+\label{sec:pcap}
+
+Com 5\,000 elementos, o tráfego capturado com o \texttt{tcpdump} é ligeiramente superior ao reportado pela ferramenta (Tabela~\ref{tab:pcap}), como esperado: a ferramenta conta apenas os dados do protocolo, enquanto a captura inclui também os cabeçalhos TCP/IP e os pacotes de controlo da ligação.
+
+\begin{table}[H]
+\centering
+\caption{Dados reportados pela ferramenta e capturados com \texttt{tcpdump} ($N = 5\,000$).}
+\label{tab:pcap}
+\begin{tabular}{lrrr}
+\toprule
+Protocolo & Ferramenta (MB) & Captura (MB) & Diferença \\
+\midrule
+Naive & 0,0858 & 0,0879 & +2,4\% \\
+TTP   & 0,1538 & 0,1564 & +1,7\% \\
+DH    & 0,5054 & 0,5228 & +3,4\% \\
+OT    & 0,5219 & 0,5253 & +0,7\% \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+A partir de 10\,000 elementos, as capturas registaram menos bytes do que a ferramenta, o que só é possível se a captura estiver incompleta. A causa é a perda de pacotes pelo próprio \texttt{tcpdump}: na interface de \emph{loopback} os dados circulam tão depressa que o \emph{buffer} de captura enche e o kernel descarta as cópias destinadas ao \texttt{tcpdump}. A ligação entre as partes não é afetada, pelo que os tempos e os dados reportados pela ferramenta continuam válidos. Aumentar o \emph{buffer} de captura (\texttt{-B 262144}) e guardar só os cabeçalhos de cada pacote (\texttt{-s 128}) resolve o problema.
+
+% ===============================================================
+\section{Conclusão}
+% ===============================================================
+
+Aplicámos PSI a um problema concreto, a descoberta de quais funcionários de uma empresa usam o WhatsApp, em que nenhuma das partes pode revelar a sua lista à outra e em que a simples troca de \emph{hashes} é insegura devido ao pequeno espaço de números de telemóvel.
+
+A avaliação dos quatro protocolos mostrou que o Naive e o TTP são os mais eficientes, mas o primeiro é inseguro neste problema e o segundo depende de uma terceira entidade de confiança. Entre os protocolos seguros sem terceiros, o OT é uma a duas ordens de grandeza mais rápido do que o DH, trocando a mesma quantidade de dados, e a sua vantagem aumenta com o tamanho dos conjuntos. É, por isso, o protocolo mais adequado para este cenário.
+
+A validação dos resultados revelou dois defeitos na ferramenta: uma utilização incorreta da tabela de \emph{hash} da GLib, que gera colisões na interseção cujo número cresce com $N^2/2^{32}$ e afeta o Naive, o DH e o OT, e um erro na passagem de argumentos que impede o TTP de funcionar no \texttt{psi.exe}. Nenhum dos defeitos afeta as métricas de tempo e de dados trocados avaliadas.
+
+% ===============================================================
+\pagebreak
+
+\begin{thebibliography}{9}
+
+\bibitem{psi-repo}
+R.~Mendes, \emph{PSI: Implementations of Private Set Intersection Protocols} (\emph{fork} de encryptogroup/PSI).
+\url{https://github.com/rscmendes/PSI}
+
+\bibitem{pinkas2014}
+B.~Pinkas, T.~Schneider, M.~Zohner. \emph{Faster Private Set Intersection Based on OT Extension}. USENIX Security 2014, pp.~797--812.
+
+\bibitem{pinkas2016}
+B.~Pinkas, T.~Schneider, M.~Zohner. \emph{Scalable Private Set Intersection Based on OT Extension}. Cryptology ePrint Archive, 2016/930.
+
+\bibitem{kamara2014}
+S.~Kamara, P.~Mohassel, M.~Raykova, S.~Sadeghian. \emph{Scaling Private Set Intersection to Billion-Element Sets}. Financial Cryptography and Data Security (FC'14), Springer, 2014.
+
+\bibitem{meadows1986}
+C.~Meadows. \emph{A More Efficient Cryptographic Matchmaking Protocol for Use in the Absence of a Continuously Available Third Party}. IEEE S\&P 1986, pp.~134--137.
+
+\end{thebibliography}
+
+% ===============================================================
+\appendix
+\section{Scripts utilizados}
+\label{sec:scripts}
+% ===============================================================
+
+Listam-se os \emph{scripts} usados neste trabalho, desenvolvidos com o apoio de um assistente de IA (Claude), pela ordem em que foram executados: geração dos datasets, execução dos protocolos com o \texttt{demo.exe} e com o \texttt{psi.exe}, validação das interseções e geração dos gráficos. Todos são executados na pasta onde se encontram o \texttt{demo.exe} e o \texttt{psi.exe}:
+
+\begin{lstlisting}[style=comandos]
+python3 gerar_datasets.py datasets   # datasets/empresa_N.txt e whatsapp_N.txt
+./run_psi.sh 30 datasets             # demo.exe    -> results/
+./run_bench.sh 30                    # psi.exe     -> results_bench/
+./verifica_dataset.sh datasets       # interseções -> validacao/
+python3 colisoes.py cli.txt srv.txt  # colisões (saída do demo.exe, branch master)
+python3 graficos.py                  # médias, comparação e gráficos
+\end{lstlisting}
+
+\subsection{\texttt{gerar\_datasets.py}: geração dos conjuntos (Secção 3)}
+\begin{lstlisting}[style=codigo,language=Python]
+"""
+Script para geracao dos datasets sinteticos (Empresa vs. WhatsApp).
+
+Gera, para N = 5 000, 10 000, 20 000, 50 000, 100 000, 250 000 e 500 000:
+  datasets/empresa_N.txt e datasets/whatsapp_N.txt
+com numeros de telemovel portugueses aleatorios (prefixos 91, 92, 93, 96) no
+formato +3519XXXXXXXX, um por linha. Em cada versao a intersecao e exatamente
+10% de N e cada versao contem a anterior (conjuntos encaixados).
+
+Uso: python3 gerar_datasets.py [pasta_saida]      (por omissao: datasets)
+As seeds sao fixas, por isso o resultado e sempre o mesmo.
+"""
+import os, random, re, sys
+
+OUT = sys.argv[1] if len(sys.argv) > 1 else "datasets"
+SIZES = [5_000, 10_000, 20_000, 50_000, 100_000]
+GRANDES = [250_000, 500_000]
+OVERLAP = 0.10
+PREFIXES = ["91", "92", "93", "96"]
+os.makedirs(OUT, exist_ok=True)
+
+def grava(party, n, nums):
+    with open(os.path.join(OUT, f"{party}_{n}.txt"), "w") as f:
+        f.write("\n".join(nums) + "\n")
+    
+# =====================================================================
+# Parte 1: 5 000 a 100 000 elementos (seed 2026)
+# =====================================================================
+rng = random.Random(2026)
+
+def numeros(k, excluir):
+    out = set()
+    while len(out) < k:
+        n = rng.choice(PREFIXES) + f"{rng.randrange(10**7):07d}"
+        if n not in excluir:
+            out.add(n)
+    return out
+
+N = max(SIZES)
+k_max = int(N * OVERLAP)
+comum = numeros(k_max, set())
+so_emp = numeros(N - k_max, comum)
+so_wa = numeros(N - k_max, comum | so_emp)
+# ordem aleatoria fixada uma unica vez -> os conjuntos menores sao prefixos dos maiores
+comum, so_emp, so_wa = (rng.sample(sorted(s), len(s)) for s in (comum, so_emp, so_wa))
+
+# Cada numero e escrito num formato variado (com/sem indicativo, 00351, espacos,
+# ~2% de repeticoes) e depois normalizado para +3519XXXXXXXX sem repetidos.
+def variar(n):
+    r = rng.random()
+    if r < 0.40: return "+351" + n
+    if r < 0.55: return n
+    if r < 0.65: return "00351" + n
+    if r < 0.80: return f"{n[:3]} {n[3:6]} {n[6:]}"
+    if r < 0.90: return f"+351 {n[:3]} {n[3:6]} {n[6:]}"
+    return f"  {n} "
+
+def formatos(lista):
+    v = [variar(n) for n in lista]
+    rep = rng.sample(v, len(v) // 50)
+    v += [variar(re.sub(r"\D", "", d)[-9:]) for d in rep]
+    rng.shuffle(v)
+    return v
+
+def normalizar(lista):
+    vistos, out = set(), []
+    for s in lista:
+        d = re.sub(r"\D", "", s)
+        if d.startswith("00351"): d = d[5:]
+        elif d.startswith("351") and len(d) == 12: d = d[3:]
+        if re.fullmatch(r"9[1236]\d{7}", d) and d not in vistos:
+            vistos.add(d); out.append("+351" + d)
+    return out
+
+for n in SIZES:
+    k = int(n * OVERLAP)
+    emp = normalizar(formatos(comum[:k] + so_emp[:n - k]))
+    wa = normalizar(formatos(comum[:k] + so_wa[:n - k]))
+    rng.shuffle(emp); rng.shuffle(wa)
+    assert len(emp) == len(wa) == n and len(set(emp) & set(wa)) == k
+    grava("empresa", n, emp); grava("whatsapp", n, wa)
+    print(f"N={n:>7}: intersecao {k}")
+
+# =====================================================================
+# Parte 2: 250 000 e 500 000 elementos, encaixados nos de 100 000 (seed 20261113)
+# =====================================================================
+rng = random.Random(20261113)
+E, W = set(emp), set(wa)                        # versao de 100 000
+comum, so_emp, so_wa = sorted(E & W), sorted(E - W), sorted(W - E)
+usados = E | W
+
+def novos(k):
+    out = []
+    while len(out) < k:
+        n = "+3519" + rng.choice("1236") + f"{rng.randrange(10**7):07d}"
+        if n not in usados:
+            usados.add(n); out.append(n)
+    return out
+
+ant = N
+for n in GRANDES:
+    k_novo = (n - ant) // 10
+    comum += novos(k_novo)
+    so_emp += novos((n - ant) - k_novo)
+    so_wa += novos((n - ant) - k_novo)
+    emp, wa = comum + so_emp, comum + so_wa
+    rng.shuffle(emp); rng.shuffle(wa)
+    assert len(emp) == len(wa) == n and len(set(emp) & set(wa)) == n // 10
+    grava("empresa", n, emp); grava("whatsapp", n, wa)
+    print(f"N={n:>7}: intersecao {n // 10}")
+    ant = n
+\end{lstlisting}
+w
+\subsection{\texttt{run\_psi.sh}: execução dos protocolos com o \texttt{demo.exe} e captura de tráfego (Secções 4 e 5)}
+\begin{lstlisting}[style=codigo,language=bash]
+#!/usr/bin/env bash
+# Corre os 4 protocolos PSI para todos os tamanhos e repeticoes.
+# Guarda em results/:  resultados.csv  (valores reportados pela ferramenta)
+#                      pcaps.csv       (trafego total medido na captura de rede)
+#                      pcaps/          (um .pcap por execucao, abrivel no Wireshark)
+#                      logs/           (saida completa de cada processo)
+# Uso: ./run_psi.sh [repeticoes] [pasta_datasets]      ex.: ./run_psi.sh 30 datasets
+#      SIZES="250000 500000" ./run_psi.sh 5 datasets   (outros tamanhos)
+# tcpdump: buffer de 256 MB (-B) e so cabecalhos (-s 128) para nao perder pacotes; o tamanho real
+#          de cada pacote (orig_len) continua registado no pcap.
+# Correr na pasta onde esta o demo.exe. Para nao capturar pcaps: PCAP=0 ./run_psi.sh 5 datasets
+
+REPS=${1:-5}
+DATA=${2:-datasets}
+PCAP=${PCAP:-1}
+SIZES=${SIZES:-"5000 10000 20000 50000 100000 250000 500000"}
+PROTOS="0 1 2 3"
+NOMES=(Naive TTP DH OT)
+PORT=7766
+R=results
+OUT=$R/resultados.csv
+mkdir -p $R/logs
+
+[ -x ./demo.exe ] || { echo "demo.exe nao encontrado nesta pasta"; exit 1; }
+for n in $SIZES; do for p in empresa whatsapp; do
+  [ -f "$DATA/${p}_$n.txt" ] || { echo "Falta $DATA/${p}_$n.txt"; exit 1; }
+done; done
+
+if [ "$PCAP" = 1 ]; then
+  command -v tcpdump >/dev/null || { echo "tcpdump nao instalado: sudo apt install tcpdump"; exit 1; }
+  SUDO=""; [ "$(id -u)" -ne 0 ] && SUDO="sudo"
+  [ -n "$SUDO" ] && { sudo -v || exit 1; }   # pede a password uma vez
+  mkdir -p $R/pcaps
+  echo "tamanho,protocolo,run,pacotes,bytes_totais_MB" > $R/pcaps.csv
+fi
+
+echo "tamanho,protocolo,run,parte,intersecao,tempo_s,enviado_MB,recebido_MB" > "$OUT"
+
+campo() { grep -m1 "$2" "$1" | awk -F'\t' '{print $2}' | awk '{print $1}'; }
+
+regista() { # ficheiro_log tamanho protocolo run parte
+  local log=$1 inter
+  inter=$(grep -m1 -o 'Found [0-9]*' "$log" | awk '{print $2}')
+  echo "$2,${NOMES[$3]},$4,$5,${inter:-},$(campo "$log" 'Required time'),$(campo "$log" 'Data sent'),$(campo "$log" 'Data received')" >> "$OUT"
+}
+
+# soma o tamanho real (orig_len) de todos os pacotes de um pcap, incluindo cabecalhos
+pcap_total() {
+python3 - "$1" <<'PY'
+import struct, sys
+d = open(sys.argv[1], "rb").read()
+e = "<" if d[:4] in (b"\xd4\xc3\xb2\xa1", b"\x4d\x3c\xb2\xa1") else ">"
+i, n, tot = 24, 0, 0
+while i + 16 <= len(d):
+    _, _, incl, orig = struct.unpack(e + "IIII", d[i:i+16]); i += 16 + incl; n += 1; tot += orig
+print(f"{n},{tot/1048576:.4f}")
+PY
+}
+
+inicia_captura() { # ficheiro
+  $SUDO tcpdump -i lo -B 262144 -s 128 -U -w "$1" "tcp port $PORT" > /dev/null 2> $R/logs/tcpdump.err &
+  TCPD=$!
+  for _ in $(seq 1 100); do grep -q listening $R/logs/tcpdump.err 2>/dev/null && break; sleep 0.1; done
+  sleep 0.5
+}
+para_captura() {
+  sleep 2; $SUDO kill -INT $TCPD 2>/dev/null; wait $TCPD 2>/dev/null
+  grep -q "^0 packets dropped by kernel" $R/logs/tcpdump.err || echo "  AVISO: a captura perdeu pacotes ($(grep dropped $R/logs/tcpdump.err))"
+  $SUDO chown "$(id -u):$(id -g)" "$1" 2>/dev/null
+}
+
+total=$(( $(echo $SIZES | wc -w) * 4 * REPS )); i=0
+for n in $SIZES; do
+  E="$DATA/empresa_$n.txt"; W="$DATA/whatsapp_$n.txt"
+  for p in $PROTOS; do
+    for r in $(seq 1 "$REPS"); do
+      i=$((i+1)); echo "[$i/$total] N=$n protocolo=${NOMES[$p]} run=$r"
+      base="$R/logs/${NOMES[$p]}_${n}_$r"
+      cap="$R/pcaps/${NOMES[$p]}_${n}_$r.pcap"
+      [ "$PCAP" = 1 ] && inicia_captura "$cap"
+      if [ "$p" = 1 ]; then
+        # TTP: servidor auxiliar (-r 0) recebe as duas partes (ambas -r 1)
+        ./demo.exe -r 0 -p 1 -f "$E" -t > "${base}_ttp.log" 2>&1 & S=$!; sleep 1
+        ./demo.exe -r 1 -p 1 -f "$W" -t > "${base}_whatsapp.log" 2>&1 & A=$!; sleep 0.5
+        ./demo.exe -r 1 -p 1 -f "$E" -t > "${base}_empresa.log" 2>&1
+        wait $A; wait $S
+        regista "${base}_ttp.log" $n $p $r servidor_aux
+        regista "${base}_whatsapp.log" $n $p $r whatsapp
+        regista "${base}_empresa.log" $n $p $r empresa
+      else
+        # WhatsApp = servidor (-r 0); Empresa = cliente (-r 1), recebe a intersecao
+        ./demo.exe -r 0 -p $p -f "$W" -t > "${base}_whatsapp.log" 2>&1 & S=$!; sleep 1
+        ./demo.exe -r 1 -p $p -f "$E" -t > "${base}_empresa.log" 2>&1
+        wait $S
+        regista "${base}_whatsapp.log" $n $p $r whatsapp
+        regista "${base}_empresa.log" $n $p $r empresa
+      fi
+      if [ "$PCAP" = 1 ]; then
+        para_captura "$cap"
+        echo "$n,${NOMES[$p]},$r,$(pcap_total "$cap")" >> $R/pcaps.csv
+      fi
+      sleep 1   # liberta a porta antes da proxima execucao
+    done
+  done
+done
+echo "Concluido. Resultados em $OUT$( [ "$PCAP" = 1 ] && echo " e $R/pcaps.csv")."
+\end{lstlisting}
+
+\subsection{\texttt{run\_bench.sh}: execução dos protocolos com o \texttt{psi.exe} (Secção 7)}
+\begin{lstlisting}[style=codigo,language=bash]
+#!/usr/bin/env bash
+# Benchmark com o psi.exe (dados aleatorios gerados pela ferramenta), para grupos de 3.
+# Usa os mesmos tamanhos que o run_psi.sh e elementos de 13 bytes (= "+351912345678").
+# Uso: ./run_bench.sh [repeticoes]          ex.: ./run_bench.sh 30
+#      SIZES="5000 10000" ./run_bench.sh 5   (so alguns tamanhos)
+# Correr na pasta do psi.exe. Resultados: results_bench/bench_resultados.csv e results_bench/bench_logs/.
+# Nota: o TTP (-p 1) do psi.exe falha nesta versao da ferramenta (ver relatorio); e tentado
+#       na mesma e fica registado com valores em branco se falhar.
+
+REPS=${1:-5}
+SIZES=${SIZES:-"5000 10000 20000 50000 100000 250000 500000"}
+BYTES=13
+NOMES=(Naive TTP DH OT)
+R=results_bench
+OUT=$R/bench_resultados.csv
+mkdir -p $R/bench_logs
+[ -x ./psi.exe ] || { echo "psi.exe nao encontrado nesta pasta"; exit 1; }
+echo "tamanho,protocolo,run,parte,intersecao,tempo_s,enviado_MB,recebido_MB" > "$OUT"
+
+campo() { grep -m1 "$2" "$1" 2>/dev/null | awk -F'\t' '{print $2}' | awk '{print $1}'; }
+regista() { echo "$2,${NOMES[$3]},$4,$5,,$(campo "$1" 'Required time'),$(campo "$1" 'Data sent'),$(campo "$1" 'Data received')" >> "$OUT"; }
+
+total=$(( $(echo $SIZES | wc -w) * 4 * REPS )); i=0
+for n in $SIZES; do
+  for p in 0 1 2 3; do
+    for r in $(seq 1 "$REPS"); do
+      i=$((i+1)); echo "[$i/$total] N=$n protocolo=${NOMES[$p]} run=$r"
+      b="$R/bench_logs/${NOMES[$p]}_${n}_$r"
+      if [ "$p" = 1 ]; then
+        ./psi.exe -r 0 -p 1 -n $n -b $BYTES -c 2 > "${b}_ttp.log" 2>&1 & S=$!; sleep 1
+        timeout 60 ./psi.exe -r 1 -p 1 -n $n -b $BYTES -c 2 > "${b}_whatsapp.log" 2>&1 & A=$!; sleep 0.5
+        timeout 60 ./psi.exe -r 1 -p 1 -n $n -b $BYTES -c 2 > "${b}_empresa.log" 2>&1
+        wait $A 2>/dev/null; kill $S 2>/dev/null; wait $S 2>/dev/null
+        regista "${b}_ttp.log" $n $p $r servidor_aux
+        regista "${b}_whatsapp.log" $n $p $r whatsapp
+        regista "${b}_empresa.log" $n $p $r empresa
+      else
+        ./psi.exe -r 0 -p $p -n $n -b $BYTES > "${b}_whatsapp.log" 2>&1 & S=$!; sleep 1
+        ./psi.exe -r 1 -p $p -n $n -b $BYTES > "${b}_empresa.log" 2>&1
+        wait $S
+        regista "${b}_whatsapp.log" $n $p $r whatsapp
+        regista "${b}_empresa.log" $n $p $r empresa
+      fi
+      sleep 1
+    done
+  done
+done
+echo "Concluido. Resultados em $OUT"
+\end{lstlisting}
+
+\subsection{\texttt{verifica\_dataset.sh}: validação das interseções (Secção 8.1)}
+\begin{lstlisting}[style=codigo,language=bash]
+#!/usr/bin/env bash
+# Verifica, para cada tamanho e protocolo, se a intersecao reportada pela ferramenta
+# coincide com a intersecao real (calculada com sort/comm).
+# Quando ha diferenca, mostra os elementos repetidos ou a mais.
+# Uso: ./verifica_dataset.sh [pasta_datasets]      ex.: ./verifica_dataset.sh datasets
+# Correr na pasta do demo.exe. So alguns tamanhos: SIZES="5000 50000" ./verifica_dataset.sh datasets
+# Uma execucao por caso (o DH com 100k demora ~1 min; com 500k pode passar dos 5 min).
+
+DATA=${1:-datasets}
+SIZES=${SIZES:-"5000 10000 20000 50000 100000 250000 500000"}
+NOMES=(Naive TTP DH OT)
+OUT=validacao/verificacao.csv
+mkdir -p validacao
+TMP=$(mktemp -d)
+echo "tamanho,protocolo,intersecao_real,reportada,distintos_na_lista,repetidos,a_mais,estado" > "$OUT"
+
+corre() { # protocolo tamanho -> lista do cliente (Empresa) em $TMP/cli.txt
+  local p=$1 n=$2 E="$DATA/empresa_$2.txt" W="$DATA/whatsapp_$2.txt"
+  if [ "$p" = 1 ]; then
+    ./demo.exe -r 0 -p 1 -f "$E" > "$TMP/ttp.txt" 2>&1 & S=$!; sleep 1
+    ./demo.exe -r 1 -p 1 -f "$W" > "$TMP/srv.txt" 2>&1 & A=$!; sleep 0.5
+    ./demo.exe -r 1 -p 1 -f "$E" > "$TMP/cli.txt" 2>&1
+    wait $A; wait $S
+  else
+    ./demo.exe -r 0 -p $p -f "$W" > "$TMP/srv.txt" 2>&1 & S=$!; sleep 1
+    ./demo.exe -r 1 -p $p -f "$E" > "$TMP/cli.txt" 2>&1
+    wait $S
+  fi
+  sleep 1
+}
+
+for n in $SIZES; do
+  sort -u "$DATA/empresa_$n.txt" > "$TMP/e"; sort -u "$DATA/whatsapp_$n.txt" > "$TMP/w"
+  comm -12 "$TMP/e" "$TMP/w" > "$TMP/real"; real=$(wc -l < "$TMP/real")
+  for p in 0 1 2 3; do
+    printf "N=%-6s %-5s ... " $n ${NOMES[$p]}
+    corre $p $n
+    rep=$(grep -m1 -o 'Found [0-9]*' "$TMP/cli.txt" | awk '{print $2}')
+    sed -n '/Computation finished/,$p' "$TMP/cli.txt" | tail -n +2 | grep '^+351' > "$TMP/lista"
+    dist=$(sort -u "$TMP/lista" | wc -l)
+    reps=$(sort "$TMP/lista" | uniq -d | tr '\n' ' ')
+    extra=$(sort -u "$TMP/lista" | comm -13 "$TMP/real" - | tr '\n' ' ')
+    if [ "$rep" = "$real" ] && [ "$dist" = "$real" ]; then estado=OK; else estado=DIFERENTE; fi
+    echo "real=$real reportada=${rep:-?} distintos=$dist $estado ${reps:+| repetidos: $reps}${extra:+| a mais: $extra}"
+    echo "$n,${NOMES[$p]},$real,${rep:-},$dist,${reps% },${extra% },$estado" >> "$OUT"
+  done
+done
+rm -rf "$TMP"
+echo "Resumo gravado em $OUT"
+\end{lstlisting}
+
+\subsection{\texttt{colisoes.py}: identificação das colisões a partir dos \emph{hashes} (Secção 8.1)}
+\begin{lstlisting}[style=codigo,language=Python]
+"""Procura colisoes de 32 bits entre os hashes da Empresa e do WhatsApp (protocolo Naive).
+Uso: python3 colisoes.py /tmp/cli.txt /tmp/srv.txt
+"""
+import struct, sys
+
+def meus_hashes(path):
+    hs, on = [], False
+    for l in open(path, encoding="utf-8", errors="ignore"):
+        l = l.strip()
+        if l.startswith("Hashes of my elements"): on = True; continue
+        if l.startswith("Hashes of partner"): break
+        if on and l: hs.append(bytes.fromhex(l))
+    return hs
+
+emp, wa = meus_hashes(sys.argv[1]), meus_hashes(sys.argv[2])
+for nome, path, hs in [("Empresa", sys.argv[1], emp), ("WhatsApp", sys.argv[2], wa)]:
+    if not hs:
+        linhas = open(path, errors="ignore").read().splitlines()
+        print(f"ERRO: nao encontrei a seccao 'Hashes of my elements' em {path} ({nome}).")
+        print(f"O ficheiro tem {len(linhas)} linhas. Primeiras linhas:")
+        for l in linhas[:8]: print("   ", l[:100])
+        sys.exit(1)
+print("hashes empresa:", len(emp), "| hashes whatsapp:", len(wa), "| bytes por hash:", len(emp[0]))
+wa_set = set(wa)
+reais = sum(h in wa_set for h in emp)
+print("intersecao real (hashes completos iguais):", reais)
+
+def k64(h): return struct.unpack("<Q", h[:8].ljust(8, b"\0"))[0]
+for nome, f in [("GLib antiga  (32 bits baixos)", lambda v: v & 0xffffffff),
+                ("GLib recente (v ^ v>>32)", lambda v: (v ^ (v >> 32)) & 0xffffffff)]:
+    tab = {}
+    for h in emp: tab.setdefault(f(k64(h)), []).append(h)
+    falsos = [(w, e) for w in wa for e in tab.get(f(k64(w)), []) if e != w]
+    print(f"{nome}: {reais + len(falsos)} resultados -> {len(falsos)} falso(s) positivo(s)")
+    for w, e in falsos:
+        print("   WhatsApp", w.hex(), " colide com Empresa", e.hex())
+\end{lstlisting}
+
+\subsection{\texttt{graficos.py}: médias, comparação e gráficos (Secções 5, 7 e 8)}
+\begin{lstlisting}[style=codigo,language=Python]
+"""
+Executa medias, comparacoes e graficos.
+
+Uso: python3 graficos.py [pasta_base]      (por omissao, a pasta atual)
+
+Le (os que existirem):
+    results/resultados.csv          -> demo.exe (escrito por run_psi.sh)
+    results_bench/bench_resultados.csv -> psi.exe (run_bench.sh)
+    validacao/verificacao.csv       -> intersecoes (verifica_dataset.sh)
+Cria:
+  results/resumo.csv e results/graficos/{1_tempo_linear,2_tempo_paineis,3_tempo_log,4_dados}.png
+  results_bench/comparacao.csv e results_bench/graficos/{5_comparacao_tempo,6_comparacao_dados}.png
+  validacao/colisoes.png
+
+Tempo = tempo reportado pela Empresa (a parte que recebe a intersecao).
+Dados = soma dos dados enviados por todas as partes (com 2 partes = enviado + recebido da
+        Empresa; no TTP inclui as duas ligacoes ao servidor auxiliar).
+"""
+import csv, os, sys, statistics as st
+from collections import defaultdict
+import matplotlib; matplotlib.use("Agg")
+import matplotlib.pyplot as plt
+
+BASE = sys.argv[1] if len(sys.argv) > 1 else "."
+P = lambda *a: os.path.join(BASE, *a)
+PROTOS = ["Naive", "TTP", "DH", "OT"]
+CORES = {"Naive": "#2a78b5", "TTP": "#e08a1e", "DH": "#c4384b", "OT": "#3a9a5b"}
+media = lambda xs: sum(xs) / len(xs)
+
+def le_runs(path):
+    """Agrupa por (tamanho, protocolo): lista de tempos e lista de dados totais por execucao."""
+    rows = list(csv.DictReader(open(path)))
+    # TTP do psi.exe: o servidor auxiliar nao recebe nada (defeito da ferramenta) -> execucao invalida
+    invalidos = {(r["tamanho"], r["run"]) for r in rows if r["protocolo"] == "TTP" and r["parte"] == "servidor_aux"
+                 and (not r["recebido_MB"] or float(r["recebido_MB"]) == 0)}
+    runs = defaultdict(lambda: {"t": None, "d": 0.0})
+    for r in rows:
+        if r["protocolo"] == "TTP" and (r["tamanho"], r["run"]) in invalidos: continue
+        if not r["enviado_MB"]: continue
+        k = (int(r["tamanho"]), r["protocolo"], int(r["run"]))
+        runs[k]["d"] += float(r["enviado_MB"])
+        if r["parte"] == "empresa" and r["tempo_s"]:
+            runs[k]["t"] = float(r["tempo_s"])
+    agg = defaultdict(lambda: {"t": [], "d": []})
+    for (n, p, _), v in runs.items():
+        if v["t"] is not None:
+            agg[(n, p)]["t"].append(v["t"]); agg[(n, p)]["d"].append(v["d"])
+    return agg
+
+def eixo_x(ax, sizes):
+    muitos = len(sizes) > 5
+    ax.set_xticks(sizes)
+    ax.set_xticklabels([f"{n//1000}k" for n in sizes], rotation=90 if muitos else 0, fontsize=8 if muitos else None)
+    ax.set_xlabel("Tamanho de cada conjunto (N elementos)")
+    ax.grid(alpha=.3, which="both")
+
+def grava(fig, *caminho):
+    os.makedirs(os.path.dirname(P(*caminho)), exist_ok=True)
+    fig.tight_layout(); fig.savefig(P(*caminho), dpi=150); plt.close(fig)
+    print("Gravado", os.path.join(*caminho))
+
+# ======================================================================= demo.exe
+demo = le_runs(P("results", "resultados.csv"))
+sizes = sorted({n for n, _ in demo})
+T = {k: media(v["t"]) for k, v in demo.items()}
+D = {k: media(v["d"]) for k, v in demo.items()}
+pcap = defaultdict(list)
+if os.path.exists(P("results", "pcaps.csv")):
+    for r in csv.DictReader(open(P("results", "pcaps.csv"))):
+        pcap[(int(r["tamanho"]), r["protocolo"])].append(float(r["bytes_totais_MB"]))
+
+with open(P("results", "resumo.csv"), "w", newline="") as f:
+    w = csv.writer(f)
+    w.writerow(["tamanho", "protocolo", "runs", "tempo_medio_s", "tempo_desvio_s", "dados_totais_MB", "pcap_medio_MB"])
+    for n in sizes:
+        for p in PROTOS:
+            if (n, p) in demo:
+                a = demo[(n, p)]
+                w.writerow([n, p, len(a["t"]), f"{T[(n,p)]:.4f}", f"{st.pstdev(a['t']):.4f}", f"{D[(n,p)]:.4f}",
+                            f"{media(pcap[(n,p)]):.4f}" if pcap[(n, p)] else ""])
+print(open(P("results", "resumo.csv")).read())
+
+def linhas(ax, valores, protos=PROTOS):
+    for p in protos:
+        ax.plot(sizes, [valores[(n, p)] for n in sizes], marker="o", lw=2, color=CORES[p], label=p)
+
+larg = (12, 5) if len(sizes) > 5 else (8, 4.8)
+leg = dict(loc="upper left", bbox_to_anchor=(1.01, 1), frameon=False)
+
+fig, ax = plt.subplots(figsize=larg)                                   # 1. tempo, escala normal
+linhas(ax, T); eixo_x(ax, sizes); ax.set_ylabel("Tempo médio (s)")
+ax.set_title("Tempo de execução por protocolo"); ax.legend(**leg)
+grava(fig, "results", "graficos", "1_tempo_linear.png")
+
+if len(sizes) > 5: fig, (a1, a2) = plt.subplots(2, 1, figsize=(12, 9))  # 2. tempo, dois paineis
+else:              fig, (a1, a2) = plt.subplots(1, 2, figsize=(12, 4.6))
+linhas(a1, T, ["DH"]); a1.set_title("DH")
+linhas(a2, T, ["Naive", "TTP", "OT"]); a2.set_title("Naive, TTP e OT")
+for a in (a1, a2):
+    eixo_x(a, sizes); a.set_ylabel("Tempo médio (s)"); a.legend(frameon=False)
+fig.suptitle("Tempo de execução por protocolo")
+grava(fig, "results", "graficos", "2_tempo_paineis.png")
+
+fig, ax = plt.subplots(figsize=larg)                                   # 3. tempo, escala log
+linhas(ax, T); eixo_x(ax, sizes); ax.set_yscale("log"); ax.set_ylabel("Tempo médio (s, escala log)")
+ax.set_title("Tempo de execução por protocolo (eixo do tempo em escala log)"); ax.legend(**leg)
+grava(fig, "results", "graficos", "3_tempo_log.png")
+
+fig, ax = plt.subplots(figsize=larg)                                   # 4. dados trocados
+linhas(ax, D); eixo_x(ax, sizes); ax.set_ylabel("Dados totais trocados (MB)")
+ax.set_title("Dados trocados por protocolo"); ax.legend(**leg)
+grava(fig, "results", "graficos", "4_dados.png")
+
+# ======================================================================= psi.exe vs demo.exe
+if os.path.exists(P("results_bench", "bench_resultados.csv")):
+    bench = le_runs(P("results_bench", "bench_resultados.csv"))
+    Tb = {k: media(v["t"]) for k, v in bench.items()}
+    Db = {k: media(v["d"]) for k, v in bench.items()}
+    sb = [n for n in sizes if any((n, p) in bench for p in PROTOS)]
+    with open(P("results_bench", "comparacao.csv"), "w", newline="") as f:
+        w = csv.writer(f)
+        w.writerow(["tamanho", "protocolo", "tempo_demo_s", "tempo_bench_s", "diferenca_%", "dados_demo_MB", "dados_bench_MB"])
+        for n in sb:
+            for p in PROTOS:
+                if (n, p) not in demo: continue
+                if (n, p) not in bench:
+                    w.writerow([n, p, f"{T[(n,p)]:.4f}", "falhou", "", f"{D[(n,p)]:.4f}", ""]); continue
+                w.writerow([n, p, f"{T[(n,p)]:.4f}", f"{Tb[(n,p)]:.4f}", f"{100*(T[(n,p)]-Tb[(n,p)])/Tb[(n,p)]:+.1f}",
+                            f"{D[(n,p)]:.4f}", f"{Db[(n,p)]:.4f}"])
+    for val, valb, ylab, nome in [(T, Tb, "Tempo médio (s)", "5_comparacao_tempo.png"),
+                                  (D, Db, "Dados trocados (MB)", "6_comparacao_dados.png")]:
+        fig, axs = plt.subplots(2, 2, figsize=(11, 7.5))
+        for ax, p in zip(axs.flat, PROTOS):
+            ax.plot(sb, [val[(n, p)] for n in sb], "-o", lw=2, label="demo.exe (dataset próprio)")
+            xs = [n for n in sb if (n, p) in bench]
+            if xs: ax.plot(xs, [valb[(n, p)] for n in xs], "--s", lw=2, label="psi.exe (dados aleatórios)")
+            else:  ax.text(.97, .05, "psi.exe falhou neste protocolo", transform=ax.transAxes, ha="right", color="gray", fontsize=9)
+            ax.set_title(p); ax.set_ylabel(ylab); ax.grid(alpha=.3)
+            ax.set_xticks(sb); ax.set_xticklabels([f"{n//1000}k" for n in sb], rotation=90 if len(sb) > 5 else 0, fontsize=8)
+            ax.legend(fontsize=8, frameon=False)
+        fig.suptitle(ylab + ": demo.exe vs psi.exe")
+        grava(fig, "results_bench", "graficos", nome)
+
+# ======================================================================= colisoes na intersecao
+if os.path.exists(P("validacao", "verificacao.csv")):
+    err = defaultdict(int)
+    for r in csv.DictReader(open(P("validacao", "verificacao.csv"))):
+        # correspondencias erradas = elementos a mais + repeticoes
+        err[(int(r["tamanho"]), r["protocolo"])] = len(r["a_mais"].split()) + len(r["repetidos"].split())
+    Nv = sorted({n for n, _ in err if n >= 50000})
+    if Nv:
+        import numpy as np
+        x = np.linspace(min(Nv) * 0.4, max(Nv) * 1.04, 200)
+        fig, ax = plt.subplots(figsize=(8, 4.6))
+        ax.plot(x, x**2 / 2**32, color="#555", lw=1.5, ls="--", label=r"Esperado: $N^2/2^{32}$")
+        for p, m in (("Naive", "o"), ("DH", "s")):
+            ax.plot(Nv, [err[(n, p)] for n in Nv], m + "-", color=CORES[p], lw=2, label=f"{p} (falsos positivos + repetidos)")
+        ax.set_xticks(Nv); ax.set_xticklabels([f"{n//1000}k" for n in Nv])
+        ax.set_xlabel("Tamanho de cada conjunto (N elementos)"); ax.set_ylabel("Correspondências erradas")
+        ax.set_title("Colisões na interseção vs. estimativa teórica"); ax.grid(alpha=.3); ax.legend(frameon=False)
+        grava(fig, "validacao", "colisoes.png")
+\end{lstlisting}
+
+\end{document}

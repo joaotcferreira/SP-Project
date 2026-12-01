@@ -1,0 +1,11 @@
+Saida do script colisoes.py para N = 50 000 (protocolo Naive, branch master, Docker Ubuntu 18.04 / GLib 2.56)
+
+$ python3 colisoes.py /tmp/cli.txt /tmp/srv.txt
+hashes empresa: 50000 | hashes whatsapp: 50000 | bytes por hash: 9
+intersecao real (hashes completos iguais): 5000
+GLib antiga  (32 bits baixos): 5001 resultados -> 1 falso(s) positivo(s)
+   WhatsApp 14a5f09f26c3bb0f39  colide com Empresa 14a5f09f0a762b3b49
+GLib recente (v ^ v>>32): 5000 resultados -> 0 falso(s) positivo(s)
+
+O numero da Empresa associado a este hash (+351963556902) aparece duas vezes na intersecao
+devolvida pela ferramenta (5001 linhas, 5000 distintas).
