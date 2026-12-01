@@ -1,1 +1,8 @@
 Phase 1/smoking_driking_dataset_Ver01.csv
+
+Phase 2/results/pcaps
+
+.venv/
+keys/
+output/
+__pycache__/
