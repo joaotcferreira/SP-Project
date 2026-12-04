@@ -2,3 +2,4 @@ tenseal==0.3.18
 Pyfhel==3.5.0
 numpy
 pandas
+matplotlib

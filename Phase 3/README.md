@@ -14,6 +14,8 @@ code/
 │   └── fitness_users.csv               # dataset final (gerado por make_dataset.py)
 ├── make_dataset.py                     # gera o dataset de 100 utilizadores
 ├── data_holder.py                      # Data Holder: encrypt() e decrypt()
+├── data_analyzer.py                    # Data Analyzer: indicadores sobre os dados cifrados
+├── benchmark.py                        # comparação dos três esquemas (várias execuções)
 ├── requirements.txt
 └── README.md
 ```
@@ -21,7 +23,8 @@ code/
 Pastas criadas ao correr o programa (não devem ir para o Git):
 
 - `keys/` – chaves secretas do Data Holder (**nunca partilhar**)
-- `output/` – ficheiros cifrados enviados ao Data Analyzer
+- `output/` – ficheiros cifrados (`enc_*.zip` para o Analyzer, `res_*.zip` com os resultados)
+- `results/` – métricas (tempos, tamanhos, erros) em CSV
 
 ---
 
@@ -146,17 +149,75 @@ Como a semente aleatória é fixa, o resultado é sempre o mesmo.
 ### 2.2 Data Holder – cifrar os dados
 
 ```bash
-python data_holder.py
+python data_holder.py encrypt
 ```
 
-Cifra o dataset com cada esquema e cria:
+Cifra o dataset com os três esquemas (BFV, CKKS e BGV) e cria:
 
 | Ficheiro | Para quem | Conteúdo |
 |---|---|---|
 | `output/enc_<esquema>.zip` | Data Analyzer | contexto público, `meta.json` e um vetor cifrado por atributo |
-| `keys/<esquema>_secret.bin` | só o Data Holder | contexto com a chave secreta |
+| `keys/<esquema>_secret.bin` (BGV: `bgv_context.bin`, `bgv_public_key.bin`, `bgv_secret.bin`) | só o Data Holder | chaves para decifrar |
+| `results/metrics_encrypt.csv` | – | tempos de geração de chaves e de cifra, tamanhos |
 
-<!-- TODO: acrescentar os passos do Data Analyzer e do decrypt() quando estiverem feitos -->
+### 2.3 Data Analyzer – calcular os indicadores sobre os dados cifrados
+
+```bash
+python data_analyzer.py            # os três esquemas
+python data_analyzer.py bgv        # ou só um
+```
+
+Lê `output/enc_<esquema>.zip` (só tem o contexto público, não consegue decifrar), calcula:
+
+- média dos passos diários e da frequência cardíaca;
+- variância dos passos (soma dos quadrados);
+- distância diária de cada utilizador (passos × 0,75 m);
+- calorias gastas em exercício por utilizador e a média (equações de Keytel).
+
+e escreve os resultados, ainda cifrados, em `output/res_<esquema>.zip`.
+Os tempos de cada indicador ficam em `results/metrics_analyze.csv`.
+
+### 2.4 Data Holder – decifrar os resultados
+
+```bash
+python data_holder.py decrypt
+```
+
+Decifra `output/res_<esquema>.zip`, mostra os indicadores e compara-os com o mesmo cálculo
+feito em claro sobre o CSV. O tempo de decifra e o maior erro relativo ficam em
+`results/metrics_decrypt.csv`.
+
+### Resumo (tudo de seguida)
+
+```bash
+python data_holder.py encrypt
+python data_analyzer.py
+python data_holder.py decrypt
+```
+
+Cada execução acrescenta linhas aos CSV de `results/`. Para começar as medições do zero,
+apaguem a pasta `results/`.
+
+### 2.5 Benchmark – comparar os três esquemas
+
+```bash
+python benchmark.py          # 10 execuções de cada esquema
+python benchmark.py 20       # ou outro número de execuções
+```
+
+Corre o ciclo completo (cifrar → analisar → decifrar) várias vezes para cada esquema e mede
+também o mesmo cálculo em claro, como referência. Mostra uma tabela com a média e o desvio
+padrão de cada métrica e gera, em `results/`:
+
+| Ficheiro | Conteúdo |
+|---|---|
+| `benchmark_runs.csv` | todas as medições (uma linha por execução e esquema) |
+| `benchmark_summary.csv` | média e desvio padrão por esquema |
+| `time_per_phase.png` | gráfico: tempo de geração de chaves, cifra, análise e decifra |
+| `time_per_indicator.png` | gráfico: tempo de cada indicador no Data Analyzer |
+| `plaintext_time.txt` | tempo do mesmo cálculo sem cifra |
+
+> Para medições mais estáveis, fechem outros programas pesados enquanto o benchmark corre.
 
 ---
 
