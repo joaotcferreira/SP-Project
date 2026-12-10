@@ -5,7 +5,7 @@ import sys
 import time
 
 import matplotlib
-matplotlib.use("Agg")                    # gera os gráficos diretamente em ficheiro (sem janela)
+matplotlib.use("Agg")  # gera os gráficos diretamente em ficheiro (sem janela)
 import matplotlib.pyplot as plt
 import numpy as np
 import pandas as pd
@@ -18,13 +18,8 @@ from data_holder import decrypt, encrypt, load_dataset, show_indicators
 # Os tempos variam de execução para execução (outros processos do computador, cache, ...),
 # por isso cada esquema é executado várias vezes e são apresentados a média e o desvio padrão.
 SCHEMES = ["bfv", "ckks", "bgv"]
-DEFAULT_RUNS = 10
+DEFAULT_RUNS = 30
 RESULTS_DIR = "results"
-
-# Cores dos esquemas nos gráficos (paleta categórica validada para daltonismo, sempre pela
-# mesma ordem: o mesmo esquema tem a mesma cor em todos os gráficos).
-COLORS = {"bfv": "#257de0", "ckks": "#f47230", "bgv": "#00b894"}
-TEXT, TEXT_2, GRID = "#191919", "#666666", "#e5e5e5"
 
 
 def plaintext_time(path="data/fitness_users.csv", repeats=100):
@@ -81,36 +76,31 @@ def run_once(data, scheme):
 
 def grouped_bars(summary, metrics, labels, title, filename):
     """
-    Gráfico de barras agrupadas: um grupo por fase/indicador, uma barra por esquema.
-    A altura é a média em milissegundos e a linha vertical o desvio padrão.
+    Gráfico de barras agrupadas com o estilo por omissão do matplotlib:
+    um grupo por fase/indicador, uma barra por esquema (média em ms) e o
+    desvio padrão como barra de erro.
     """
-    fig, ax = plt.subplots(figsize=(8, 4))
     x = np.arange(len(metrics))
-    width = 0.26
+    width = 0.25
+
+    fig, ax = plt.subplots(figsize=(8, 4.5))
     for i, scheme in enumerate(SCHEMES):
-        row = summary.loc[scheme]
-        means = [row[(m, "mean")] * 1000 for m in metrics]
-        stds = [row[(m, "std")] * 1000 for m in metrics]
-        bars = ax.bar(x + (i - 1) * width, means, width * 0.92, yerr=stds, label=scheme.upper(),
-                      color=COLORS[scheme], capsize=3, error_kw={"elinewidth": 1, "ecolor": TEXT_2})
-        # valor de cada barra por cima (as barras muito pequenas, como a distância, ficam legíveis)
-        ax.bar_label(bars, labels=[f"{v:.3g}" for v in means], padding=2, fontsize=7, color=TEXT_2)
-    ax.set_xticks(x, labels, color=TEXT)
-    ax.set_ylabel("Tempo (ms)", color=TEXT_2)
-    ax.set_title(title, color=TEXT, loc="left", fontsize=12)
-    ax.tick_params(colors=TEXT_2)
-    ax.grid(axis="y", color=GRID, linewidth=0.8)
-    ax.set_axisbelow(True)
-    ax.spines[["top", "right"]].set_visible(False)
-    ax.spines[["left", "bottom"]].set_color(GRID)
-    ax.legend(frameon=False, labelcolor=TEXT, ncol=3, loc="upper center")
+        means = [summary.loc[scheme, (m, "mean")] * 1000 for m in metrics]
+        stds = [summary.loc[scheme, (m, "std")] * 1000 for m in metrics]
+        ax.bar(x + (i - 1) * width, means, width, yerr=stds, capsize=3, label=scheme.upper())
+
+    ax.set_xticks(x)
+    ax.set_xticklabels(labels)
+    ax.set_ylabel("Tempo (ms)")
+    ax.set_title(title)
+    ax.legend()
     fig.tight_layout()
     fig.savefig(f"{RESULTS_DIR}/{filename}", dpi=200)
     plt.close(fig)
 
 
 if __name__ == "__main__":
-    # Número de execuções: python benchmark.py 20 (por omissão 10).
+    # Número de execuções: python benchmark.py 20 (por omissão DEFAULT_RUNS).
     runs = int(sys.argv[1]) if len(sys.argv) > 1 else DEFAULT_RUNS
     data = load_dataset()
     os.makedirs(RESULTS_DIR, exist_ok=True)
@@ -152,10 +142,10 @@ if __name__ == "__main__":
     # 5) Gráficos para o relatório.
     grouped_bars(summary, ["keygen_s", "encrypt_s", "analyze_s", "decrypt_s"],
                  ["Geração de chaves", "Cifra", "Análise", "Decifra"],
-                 "Tempo por fase", "time_per_phase.png")
+                 "Tempo médio de execução por fase", "time_per_phase.png")
     grouped_bars(summary, ["means_s", "variance_s", "distance_s", "calories_s"],
-                 ["Médias", "Variância", "Distância", "Calorias"],
-                 "Tempo de cada indicador no Data Analyzer", "time_per_indicator.png")
+                 ["Médias", "Soma dos quadrados", "Distância", "Gasto energético"],
+                 "Tempo médio de análise por indicador", "time_per_indicator.png")
 
     with open(f"{RESULTS_DIR}/plaintext_time.txt", "w") as f:
         f.write(f"{t_plain}\n")
