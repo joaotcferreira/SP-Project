@@ -1,10 +1,12 @@
+gitignore
 Phase 1/smoking_driking_dataset_Ver01.csv
 
 Phase 2/results/pcaps
-Phase 2/SP_Phase2_old.zip 
+Phase 2/SP_Phase2_old.zip
 
 .venv/
 keys/
 output/
-results/*.csv
+data/scale/
 __pycache__/
+**/results/*.csv
