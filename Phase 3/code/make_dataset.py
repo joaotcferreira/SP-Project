@@ -1,21 +1,21 @@
 """
-make_dataset.py - Step 1: builds the dataset of the fitness app (Data Holder).
+make_dataset.py - Passo 1: constrói o conjunto de dados da aplicação de fitness (Data Holder).
 
-Base: real data from "FitBit Fitness Tracker Data" (Kaggle, Mobius, CC0),
-      33 users, 12 Apr - 12 May 2016.
-  * avg_daily_steps      - real for the 33 users      (dailyActivity_merged.csv)
-  * active_minutes       - real for the 33 users      (VeryActive + FairlyActive minutes/day)
-  * avg_heart_rate       - real for 14 users          (heartrate_seconds_merged.csv)
-  * workout_heart_rate   - real for 14 users          (mean of readings > 100 bpm)
-  * weight_kg            - real for 8 users           (weightLogInfo_merged.csv)
-Completed synthetically:
-  * age, sex             - not in the dataset -> synthetic for everyone
-  * missing heart rates / weights -> drawn from the distribution of the real values
-Extra users:
-  * 67 synthetic users (total 100), drawn from the distributions of the real users.
+Base: dados reais do "FitBit Fitness Tracker Data" (Kaggle, Mobius, CC0),
+      33 utilizadores, 12 de abril a 12 de maio de 2016.
+  * avg_daily_steps      - reais para os 33 utilizadores   (dailyActivity_merged.csv)
+  * active_minutes       - reais para os 33 utilizadores   (minutos VeryActive + FairlyActive por dia)
+  * avg_heart_rate       - reais para 14 utilizadores      (heartrate_seconds_merged.csv)
+  * workout_heart_rate   - reais para 14 utilizadores      (média das leituras acima de 100 bpm)
+  * weight_kg            - reais para 8 utilizadores       (weightLogInfo_merged.csv)
+Completados de forma sintética:
+  * age, sex             - não existem no dataset -> sintéticos para todos
+  * frequências cardíacas / pesos em falta -> gerados a partir da distribuição dos valores reais
+Utilizadores adicionais:
+  * 67 utilizadores sintéticos (total de 100), gerados a partir das distribuições dos reais.
 
-Usage: python make_dataset.py <folder with the Fitabase CSV files>
-       (the result, fitness_users.csv, is saved in that same folder)
+Utilização: python make_dataset.py <pasta com os ficheiros CSV do Fitabase>
+            (o resultado, fitness_users.csv, é guardado nessa mesma pasta)
 """
 import sys
 import numpy as np
@@ -23,9 +23,9 @@ import pandas as pd
 
 SRC = sys.argv[1]
 N_TOTAL = 100
-rng = np.random.default_rng(2026)          # fixed seed -> reproducible dataset
+rng = np.random.default_rng(2026)          # semente fixa -> conjunto de dados reprodutível
 
-# ---------------- real data ----------------------------------------------------
+# ---------------- dados reais --------------------------------------------------------
 daily = pd.read_csv(f"{SRC}/dailyActivity_merged.csv")
 hr = pd.read_csv(f"{SRC}/heartrate_seconds_merged.csv")
 weight = pd.read_csv(f"{SRC}/weightLogInfo_merged.csv")
@@ -41,18 +41,18 @@ real = real.join(weight.groupby("Id").WeightKg.mean().rename("weight_kg"))
 
 
 def draw(series, n, lo, hi):
-    """n values from a normal distribution fitted to the real values, clipped."""
+    """n valores de uma distribuição normal ajustada aos valores reais, limitados a [lo, hi]."""
     s = series.dropna()
     return np.clip(rng.normal(s.mean(), s.std(), n), lo, hi)
 
 
-# ---------------- complete the real users ----------------------------------------
+# ---------------- completar os utilizadores reais ------------------------------------
 n_real = len(real)
 for col, lo, hi in [("avg_heart_rate", 55, 100), ("workout_heart_rate", 100, 160), ("weight_kg", 45, 140)]:
     miss = real[col].isna()
     real.loc[miss, col] = draw(real[col], miss.sum(), lo, hi)
 
-# ---------------- extra synthetic users --------------------------------------------
+# ---------------- utilizadores sintéticos adicionais ---------------------------------
 n_syn = N_TOTAL - n_real
 syn = pd.DataFrame({
     "avg_daily_steps": draw(real.avg_daily_steps, n_syn, 500, 20000),
@@ -63,17 +63,18 @@ syn = pd.DataFrame({
 })
 
 data = pd.concat([real.reset_index(drop=True), syn], ignore_index=True)
-data["age"] = rng.integers(18, 66, N_TOTAL)              # synthetic for everyone
-data["sex"] = rng.integers(0, 2, N_TOTAL)                 # 1 = male, 0 = female (synthetic)
+data["age"] = rng.integers(18, 66, N_TOTAL)              # sintética para todos
+data["sex"] = rng.integers(0, 2, N_TOTAL)                 # 1 = homem, 0 = mulher (sintético)
 data.insert(0, "user_id", [f"U{i:03d}" for i in range(1, N_TOTAL + 1)])
 
-# integers are enough (and make life easier for the integer HE schemes)
+# inteiros são suficientes (e facilitam o uso dos esquemas de HE que trabalham com inteiros)
 for c in ["avg_daily_steps", "active_minutes", "avg_heart_rate", "workout_heart_rate", "weight_kg"]:
     data[c] = data[c].round().astype(int)
 
 cols = ["user_id", "age", "sex", "weight_kg", "avg_daily_steps", "active_minutes",
         "avg_heart_rate", "workout_heart_rate"]
-data[cols].to_csv(f"{SRC}/fitness_users.csv", index=False)   # saved next to the source CSVs
+data[cols].to_csv(f"{SRC}/fitness_users.csv", index=False)   # guardado junto aos CSV de origem
 print(data[cols].head(8).to_string(index=False))
-print(f"\n{N_TOTAL} users: {n_real} based on real data + {n_syn} synthetic -> {SRC}/fitness_users.csv")
+print(f"\n{N_TOTAL} utilizadores: {n_real} com base em dados reais + {n_syn} sintéticos "
+      f"-> {SRC}/fitness_users.csv")
 print(data.drop(columns=["user_id"]).describe().round(1).to_string())
