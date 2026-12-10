@@ -78,7 +78,7 @@ def grouped_bars(summary, metrics, labels, title, filename):
     """
     Gráfico de barras agrupadas com o estilo por omissão do matplotlib:
     um grupo por fase/indicador, uma barra por esquema (média em ms) e o
-    desvio padrão como barra de erro.
+    desvio padrão como barra de erro, com o seu valor escrito por cima.
     """
     x = np.arange(len(metrics))
     width = 0.25
@@ -87,13 +87,21 @@ def grouped_bars(summary, metrics, labels, title, filename):
     for i, scheme in enumerate(SCHEMES):
         means = [summary.loc[scheme, (m, "mean")] * 1000 for m in metrics]
         stds = [summary.loc[scheme, (m, "std")] * 1000 for m in metrics]
-        ax.bar(x + (i - 1) * width, means, width, yerr=stds, capsize=3, label=scheme.upper())
+        positions = x + (i - 1) * width
+        ax.bar(positions, means, width, yerr=stds, capsize=3, label=scheme.upper())
+
+        # Valor do desvio padrão por cima do segmento da barra de erro
+        for pos, mean, std in zip(positions, means, stds):
+            ax.annotate(f"±{std:.2f}".replace(".", ","), xy=(pos, mean + std),
+                        xytext=(0, 2), textcoords="offset points",
+                        ha="center", va="bottom", fontsize=7)
 
     ax.set_xticks(x)
     ax.set_xticklabels(labels)
     ax.set_ylabel("Tempo (ms)")
     ax.set_title(title)
     ax.legend()
+    ax.margins(y=0.1)                    # espaço por cima para os valores não ficarem cortados
     fig.tight_layout()
     fig.savefig(f"{RESULTS_DIR}/{filename}", dpi=200)
     plt.close(fig)
